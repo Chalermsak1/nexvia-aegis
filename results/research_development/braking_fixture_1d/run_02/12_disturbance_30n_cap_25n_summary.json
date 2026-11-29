@@ -1,0 +1,17 @@
+{
+  "scenario": "12_disturbance_30n_cap_25n",
+  "outcome": "COLLISION",
+  "physically_stopped": false,
+  "collided": true,
+  "brake_cmd_time_s": 0.3,
+  "brake_engage_time_s": 0.3,
+  "stop_time_s": null,
+  "stopping_distance_m": null,
+  "impact_time_s": 1.6415372007996107,
+  "impact_velocity_m_s": 6.570768600399785,
+  "min_clearance_m": 0.0,
+  "final_position_m": 10.0,
+  "final_velocity_m_s": 6.570768600399785,
+  "max_actual_brake_force_n": 25.0,
+  "step_count": 83
+}

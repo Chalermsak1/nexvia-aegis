@@ -1,0 +1,17 @@
+{
+  "scenario": "14_combined_severe",
+  "outcome": "COLLISION",
+  "physically_stopped": false,
+  "collided": true,
+  "brake_cmd_time_s": 0.42,
+  "brake_engage_time_s": 0.58,
+  "stop_time_s": null,
+  "stopping_distance_m": null,
+  "impact_time_s": 1.6716856926534192,
+  "impact_velocity_m_s": 6.169914307346594,
+  "min_clearance_m": 0.0,
+  "final_position_m": 10.0,
+  "final_velocity_m_s": 6.169914307346594,
+  "max_actual_brake_force_n": 25.0,
+  "step_count": 84
+}
