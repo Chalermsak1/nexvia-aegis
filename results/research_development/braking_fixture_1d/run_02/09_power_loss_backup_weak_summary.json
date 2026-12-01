@@ -1,0 +1,17 @@
+{
+  "scenario": "09_power_loss_backup_weak",
+  "outcome": "COLLISION",
+  "physically_stopped": false,
+  "collided": true,
+  "brake_cmd_time_s": 0.7000000000000001,
+  "brake_engage_time_s": 0.9,
+  "stop_time_s": null,
+  "stopping_distance_m": null,
+  "impact_time_s": 2.182395983099034,
+  "impact_velocity_m_s": 3.52112482028116,
+  "min_clearance_m": 0.0,
+  "final_position_m": 10.0,
+  "final_velocity_m_s": 3.52112482028116,
+  "max_actual_brake_force_n": 12.0,
+  "step_count": 110
+}

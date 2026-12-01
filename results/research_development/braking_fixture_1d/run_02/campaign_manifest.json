@@ -1,0 +1,636 @@
+{
+  "schema_version": "braking_fixture_1d_manifest_v1",
+  "simulation_only": true,
+  "hardware_validation": false,
+  "gate_b": "GATE_B_NOT_AUTHORIZED",
+  "source_commit": "349156718fddb6d869f5cb860d7bea99b48ee124",
+  "status": "COMPLETED",
+  "counts": {
+    "total_scenarios": 14,
+    "safe_physical_stop": 8,
+    "collision": 6,
+    "horizon_exceeded": 0
+  },
+  "scenarios": [
+    {
+      "name": "01_nominal_ideal",
+      "config": {
+        "name": "01_nominal_ideal",
+        "dt_s": 0.02,
+        "max_ticks": 250,
+        "mass_kg": 10.0,
+        "initial_position_m": 0.0,
+        "initial_velocity_m_s": 5.0,
+        "obstacle_position_m": 10.0,
+        "primary_actuator": {
+          "delay_ticks": 0,
+          "slew_n_s": 5000.0,
+          "cap_n": 50.0
+        },
+        "backup_actuator": null,
+        "power_loss_tick": null,
+        "backup_available": true,
+        "disturbance_n": 0.0,
+        "position_noise_m": 0.0,
+        "velocity_noise_m_s": 0.0,
+        "stop_velocity_eps_m_s": 0.001
+      },
+      "controller": {
+        "max_brake_force_n": 50.0,
+        "trigger_margin_m": 1.5,
+        "assumed_decel_m_s2": 2.5
+      },
+      "outcome": "SAFE_PHYSICAL_STOP",
+      "physically_stopped": true,
+      "collided": false
+    },
+    {
+      "name": "02_delay_100ms",
+      "config": {
+        "name": "02_delay_100ms",
+        "dt_s": 0.02,
+        "max_ticks": 250,
+        "mass_kg": 10.0,
+        "initial_position_m": 0.0,
+        "initial_velocity_m_s": 5.0,
+        "obstacle_position_m": 10.0,
+        "primary_actuator": {
+          "delay_ticks": 5,
+          "slew_n_s": 5000.0,
+          "cap_n": 50.0
+        },
+        "backup_actuator": null,
+        "power_loss_tick": null,
+        "backup_available": true,
+        "disturbance_n": 0.0,
+        "position_noise_m": 0.0,
+        "velocity_noise_m_s": 0.0,
+        "stop_velocity_eps_m_s": 0.001
+      },
+      "controller": {
+        "max_brake_force_n": 50.0,
+        "trigger_margin_m": 1.5,
+        "assumed_decel_m_s2": 2.5
+      },
+      "outcome": "SAFE_PHYSICAL_STOP",
+      "physically_stopped": true,
+      "collided": false
+    },
+    {
+      "name": "03_delay_300ms",
+      "config": {
+        "name": "03_delay_300ms",
+        "dt_s": 0.02,
+        "max_ticks": 250,
+        "mass_kg": 10.0,
+        "initial_position_m": 0.0,
+        "initial_velocity_m_s": 5.0,
+        "obstacle_position_m": 10.0,
+        "primary_actuator": {
+          "delay_ticks": 15,
+          "slew_n_s": 5000.0,
+          "cap_n": 50.0
+        },
+        "backup_actuator": null,
+        "power_loss_tick": null,
+        "backup_available": true,
+        "disturbance_n": 0.0,
+        "position_noise_m": 0.0,
+        "velocity_noise_m_s": 0.0,
+        "stop_velocity_eps_m_s": 0.001
+      },
+      "controller": {
+        "max_brake_force_n": 50.0,
+        "trigger_margin_m": 1.5,
+        "assumed_decel_m_s2": 2.5
+      },
+      "outcome": "SAFE_PHYSICAL_STOP",
+      "physically_stopped": true,
+      "collided": false
+    },
+    {
+      "name": "04_delay_600ms",
+      "config": {
+        "name": "04_delay_600ms",
+        "dt_s": 0.02,
+        "max_ticks": 250,
+        "mass_kg": 10.0,
+        "initial_position_m": 0.0,
+        "initial_velocity_m_s": 5.0,
+        "obstacle_position_m": 10.0,
+        "primary_actuator": {
+          "delay_ticks": 30,
+          "slew_n_s": 5000.0,
+          "cap_n": 50.0
+        },
+        "backup_actuator": null,
+        "power_loss_tick": null,
+        "backup_available": true,
+        "disturbance_n": 0.0,
+        "position_noise_m": 0.0,
+        "velocity_noise_m_s": 0.0,
+        "stop_velocity_eps_m_s": 0.001
+      },
+      "controller": {
+        "max_brake_force_n": 50.0,
+        "trigger_margin_m": 1.5,
+        "assumed_decel_m_s2": 2.5
+      },
+      "outcome": "SAFE_PHYSICAL_STOP",
+      "physically_stopped": true,
+      "collided": false
+    },
+    {
+      "name": "05_ramp_100n_s",
+      "config": {
+        "name": "05_ramp_100n_s",
+        "dt_s": 0.02,
+        "max_ticks": 250,
+        "mass_kg": 10.0,
+        "initial_position_m": 0.0,
+        "initial_velocity_m_s": 5.0,
+        "obstacle_position_m": 10.0,
+        "primary_actuator": {
+          "delay_ticks": 0,
+          "slew_n_s": 100.0,
+          "cap_n": 50.0
+        },
+        "backup_actuator": null,
+        "power_loss_tick": null,
+        "backup_available": true,
+        "disturbance_n": 0.0,
+        "position_noise_m": 0.0,
+        "velocity_noise_m_s": 0.0,
+        "stop_velocity_eps_m_s": 0.001
+      },
+      "controller": {
+        "max_brake_force_n": 50.0,
+        "trigger_margin_m": 1.5,
+        "assumed_decel_m_s2": 2.5
+      },
+      "outcome": "SAFE_PHYSICAL_STOP",
+      "physically_stopped": true,
+      "collided": false
+    },
+    {
+      "name": "06_ramp_40n_s",
+      "config": {
+        "name": "06_ramp_40n_s",
+        "dt_s": 0.02,
+        "max_ticks": 250,
+        "mass_kg": 10.0,
+        "initial_position_m": 0.0,
+        "initial_velocity_m_s": 5.0,
+        "obstacle_position_m": 10.0,
+        "primary_actuator": {
+          "delay_ticks": 0,
+          "slew_n_s": 40.0,
+          "cap_n": 50.0
+        },
+        "backup_actuator": null,
+        "power_loss_tick": null,
+        "backup_available": true,
+        "disturbance_n": 0.0,
+        "position_noise_m": 0.0,
+        "velocity_noise_m_s": 0.0,
+        "stop_velocity_eps_m_s": 0.001
+      },
+      "controller": {
+        "max_brake_force_n": 50.0,
+        "trigger_margin_m": 1.5,
+        "assumed_decel_m_s2": 2.5
+      },
+      "outcome": "SAFE_PHYSICAL_STOP",
+      "physically_stopped": true,
+      "collided": false
+    },
+    {
+      "name": "07_ramp_15n_s",
+      "config": {
+        "name": "07_ramp_15n_s",
+        "dt_s": 0.02,
+        "max_ticks": 250,
+        "mass_kg": 10.0,
+        "initial_position_m": 0.0,
+        "initial_velocity_m_s": 5.0,
+        "obstacle_position_m": 10.0,
+        "primary_actuator": {
+          "delay_ticks": 0,
+          "slew_n_s": 15.0,
+          "cap_n": 50.0
+        },
+        "backup_actuator": null,
+        "power_loss_tick": null,
+        "backup_available": true,
+        "disturbance_n": 0.0,
+        "position_noise_m": 0.0,
+        "velocity_noise_m_s": 0.0,
+        "stop_velocity_eps_m_s": 0.001
+      },
+      "controller": {
+        "max_brake_force_n": 50.0,
+        "trigger_margin_m": 1.5,
+        "assumed_decel_m_s2": 2.5
+      },
+      "outcome": "COLLISION",
+      "physically_stopped": false,
+      "collided": true
+    },
+    {
+      "name": "08_power_loss_backup_ok",
+      "config": {
+        "name": "08_power_loss_backup_ok",
+        "dt_s": 0.02,
+        "max_ticks": 250,
+        "mass_kg": 10.0,
+        "initial_position_m": 0.0,
+        "initial_velocity_m_s": 5.0,
+        "obstacle_position_m": 10.0,
+        "primary_actuator": {
+          "delay_ticks": 0,
+          "slew_n_s": 2000.0,
+          "cap_n": 50.0
+        },
+        "backup_actuator": {
+          "delay_ticks": 3,
+          "slew_n_s": 500.0,
+          "cap_n": 35.0
+        },
+        "power_loss_tick": 30,
+        "backup_available": true,
+        "disturbance_n": 0.0,
+        "position_noise_m": 0.0,
+        "velocity_noise_m_s": 0.0,
+        "stop_velocity_eps_m_s": 0.001
+      },
+      "controller": {
+        "max_brake_force_n": 50.0,
+        "trigger_margin_m": 1.5,
+        "assumed_decel_m_s2": 2.5
+      },
+      "outcome": "SAFE_PHYSICAL_STOP",
+      "physically_stopped": true,
+      "collided": false
+    },
+    {
+      "name": "09_power_loss_backup_weak",
+      "config": {
+        "name": "09_power_loss_backup_weak",
+        "dt_s": 0.02,
+        "max_ticks": 250,
+        "mass_kg": 10.0,
+        "initial_position_m": 0.0,
+        "initial_velocity_m_s": 5.0,
+        "obstacle_position_m": 10.0,
+        "primary_actuator": {
+          "delay_ticks": 0,
+          "slew_n_s": 2000.0,
+          "cap_n": 50.0
+        },
+        "backup_actuator": {
+          "delay_ticks": 10,
+          "slew_n_s": 100.0,
+          "cap_n": 12.0
+        },
+        "power_loss_tick": 30,
+        "backup_available": true,
+        "disturbance_n": 0.0,
+        "position_noise_m": 0.0,
+        "velocity_noise_m_s": 0.0,
+        "stop_velocity_eps_m_s": 0.001
+      },
+      "controller": {
+        "max_brake_force_n": 50.0,
+        "trigger_margin_m": 1.5,
+        "assumed_decel_m_s2": 2.5
+      },
+      "outcome": "COLLISION",
+      "physically_stopped": false,
+      "collided": true
+    },
+    {
+      "name": "10_power_loss_no_backup",
+      "config": {
+        "name": "10_power_loss_no_backup",
+        "dt_s": 0.02,
+        "max_ticks": 250,
+        "mass_kg": 10.0,
+        "initial_position_m": 0.0,
+        "initial_velocity_m_s": 5.0,
+        "obstacle_position_m": 10.0,
+        "primary_actuator": {
+          "delay_ticks": 0,
+          "slew_n_s": 2000.0,
+          "cap_n": 50.0
+        },
+        "backup_actuator": {
+          "delay_ticks": 3,
+          "slew_n_s": 500.0,
+          "cap_n": 35.0
+        },
+        "power_loss_tick": 30,
+        "backup_available": false,
+        "disturbance_n": 0.0,
+        "position_noise_m": 0.0,
+        "velocity_noise_m_s": 0.0,
+        "stop_velocity_eps_m_s": 0.001
+      },
+      "controller": {
+        "max_brake_force_n": 50.0,
+        "trigger_margin_m": 1.5,
+        "assumed_decel_m_s2": 2.5
+      },
+      "outcome": "COLLISION",
+      "physically_stopped": false,
+      "collided": true
+    },
+    {
+      "name": "11_disturbance_15n_cap_50n",
+      "config": {
+        "name": "11_disturbance_15n_cap_50n",
+        "dt_s": 0.02,
+        "max_ticks": 250,
+        "mass_kg": 10.0,
+        "initial_position_m": 0.0,
+        "initial_velocity_m_s": 5.0,
+        "obstacle_position_m": 10.0,
+        "primary_actuator": {
+          "delay_ticks": 0,
+          "slew_n_s": 2000.0,
+          "cap_n": 50.0
+        },
+        "backup_actuator": null,
+        "power_loss_tick": null,
+        "backup_available": true,
+        "disturbance_n": 15.0,
+        "position_noise_m": 0.0,
+        "velocity_noise_m_s": 0.0,
+        "stop_velocity_eps_m_s": 0.001
+      },
+      "controller": {
+        "max_brake_force_n": 50.0,
+        "trigger_margin_m": 1.5,
+        "assumed_decel_m_s2": 2.5
+      },
+      "outcome": "SAFE_PHYSICAL_STOP",
+      "physically_stopped": true,
+      "collided": false
+    },
+    {
+      "name": "12_disturbance_30n_cap_25n",
+      "config": {
+        "name": "12_disturbance_30n_cap_25n",
+        "dt_s": 0.02,
+        "max_ticks": 250,
+        "mass_kg": 10.0,
+        "initial_position_m": 0.0,
+        "initial_velocity_m_s": 5.0,
+        "obstacle_position_m": 10.0,
+        "primary_actuator": {
+          "delay_ticks": 0,
+          "slew_n_s": 2000.0,
+          "cap_n": 25.0
+        },
+        "backup_actuator": null,
+        "power_loss_tick": null,
+        "backup_available": true,
+        "disturbance_n": 30.0,
+        "position_noise_m": 0.0,
+        "velocity_noise_m_s": 0.0,
+        "stop_velocity_eps_m_s": 0.001
+      },
+      "controller": {
+        "max_brake_force_n": 50.0,
+        "trigger_margin_m": 1.5,
+        "assumed_decel_m_s2": 2.5
+      },
+      "outcome": "COLLISION",
+      "physically_stopped": false,
+      "collided": true
+    },
+    {
+      "name": "13_combined_moderate",
+      "config": {
+        "name": "13_combined_moderate",
+        "dt_s": 0.02,
+        "max_ticks": 250,
+        "mass_kg": 10.0,
+        "initial_position_m": 0.0,
+        "initial_velocity_m_s": 5.0,
+        "obstacle_position_m": 10.0,
+        "primary_actuator": {
+          "delay_ticks": 3,
+          "slew_n_s": 150.0,
+          "cap_n": 45.0
+        },
+        "backup_actuator": {
+          "delay_ticks": 3,
+          "slew_n_s": 120.0,
+          "cap_n": 35.0
+        },
+        "power_loss_tick": 40,
+        "backup_available": true,
+        "disturbance_n": 8.0,
+        "position_noise_m": 0.0,
+        "velocity_noise_m_s": 0.0,
+        "stop_velocity_eps_m_s": 0.001
+      },
+      "controller": {
+        "max_brake_force_n": 50.0,
+        "trigger_margin_m": 1.5,
+        "assumed_decel_m_s2": 2.5
+      },
+      "outcome": "COLLISION",
+      "physically_stopped": false,
+      "collided": true
+    },
+    {
+      "name": "14_combined_severe",
+      "config": {
+        "name": "14_combined_severe",
+        "dt_s": 0.02,
+        "max_ticks": 250,
+        "mass_kg": 10.0,
+        "initial_position_m": 0.0,
+        "initial_velocity_m_s": 5.0,
+        "obstacle_position_m": 10.0,
+        "primary_actuator": {
+          "delay_ticks": 8,
+          "slew_n_s": 60.0,
+          "cap_n": 40.0
+        },
+        "backup_actuator": {
+          "delay_ticks": 8,
+          "slew_n_s": 50.0,
+          "cap_n": 25.0
+        },
+        "power_loss_tick": 40,
+        "backup_available": true,
+        "disturbance_n": 15.0,
+        "position_noise_m": 0.0,
+        "velocity_noise_m_s": 0.0,
+        "stop_velocity_eps_m_s": 0.001
+      },
+      "controller": {
+        "max_brake_force_n": 50.0,
+        "trigger_margin_m": 1.5,
+        "assumed_decel_m_s2": 2.5
+      },
+      "outcome": "COLLISION",
+      "physically_stopped": false,
+      "collided": true
+    }
+  ],
+  "evidence_files": [
+    {
+      "filename": "01_nominal_ideal_summary.json",
+      "size_bytes": 533,
+      "sha256": "20768e139d709bd790683f47a72c63d8e96d404095bdaca290ffe3b57b33e658"
+    },
+    {
+      "filename": "01_nominal_ideal_trace.csv",
+      "size_bytes": 17135,
+      "sha256": "62dfdd263d68908c042278d4349aa5130a5cd184973c9db55e3c2511b1ff945f"
+    },
+    {
+      "filename": "02_delay_100ms_summary.json",
+      "size_bytes": 516,
+      "sha256": "d7d0ad393f772e8bd2a47f2e5e99ed0b880b7681613f0481b0a93405c3989291"
+    },
+    {
+      "filename": "02_delay_100ms_trace.csv",
+      "size_bytes": 18060,
+      "sha256": "c8bdcda1cb0a788f8c6adea50a1b63c4c65250007ae2015e9fcbaac637f088c3"
+    },
+    {
+      "filename": "03_delay_300ms_summary.json",
+      "size_bytes": 517,
+      "sha256": "fa8f9784666eb816b58626d52e156108eb0c597093c3bf4ab9d29dd551327dc1"
+    },
+    {
+      "filename": "03_delay_300ms_trace.csv",
+      "size_bytes": 19906,
+      "sha256": "766b284b77cb3a1c9e8dcb2f736a38513e85a6c227732c73aff25e5a610e5860"
+    },
+    {
+      "filename": "04_delay_600ms_summary.json",
+      "size_bytes": 531,
+      "sha256": "800a5bc6c483a5db6b24696a8c02337ab6b32f7e622ba11be7c36d1b8ab8595d"
+    },
+    {
+      "filename": "04_delay_600ms_trace.csv",
+      "size_bytes": 22631,
+      "sha256": "78caed0926a7b8cedace36b6b967b29ff863390fbd1d5f93d60f92343a66bd02"
+    },
+    {
+      "filename": "05_ramp_100n_s_summary.json",
+      "size_bytes": 533,
+      "sha256": "268e17d8f84e4730c510e9c6ff8da104539cfef299fadab5a0fa138ebe020403"
+    },
+    {
+      "filename": "05_ramp_100n_s_trace.csv",
+      "size_bytes": 19899,
+      "sha256": "73ceed69d298102ad237d9888bcacf6ec8feb43e26dae9d8dd86ad4f6bf99506"
+    },
+    {
+      "filename": "06_ramp_40n_s_summary.json",
+      "size_bytes": 515,
+      "sha256": "b183b85fbcd5c5a693d5e886ab43504db24d46ef6ee59346fb5b26bb5078a330"
+    },
+    {
+      "filename": "06_ramp_40n_s_trace.csv",
+      "size_bytes": 24643,
+      "sha256": "14daa1c40bb62d0f72b0adb011f7a69368822fa2e01c713720ba8035ee71cbd4"
+    },
+    {
+      "filename": "07_ramp_15n_s_summary.json",
+      "size_bytes": 518,
+      "sha256": "04146c5b4a23e0e1162ae25792e04fa36563ac5a913a5d5483fdaeb139ecf4c0"
+    },
+    {
+      "filename": "07_ramp_15n_s_trace.csv",
+      "size_bytes": 21999,
+      "sha256": "ff74e9eefbd30edffa63818b6cf892769013a321e5acaad389ec8ebf20c4f492"
+    },
+    {
+      "filename": "08_power_loss_backup_ok_summary.json",
+      "size_bytes": 522,
+      "sha256": "db621e46bfc23381ed7a7668e00ce50d84d676dbde49ec02f3a0582f183ccec0"
+    },
+    {
+      "filename": "08_power_loss_backup_ok_trace.csv",
+      "size_bytes": 22664,
+      "sha256": "0e298bcb7353107f87dd88ebb8be80b4073a9c57c57f2ce0e96b7f0dbf0862c8"
+    },
+    {
+      "filename": "09_power_loss_backup_weak_summary.json",
+      "size_bytes": 498,
+      "sha256": "49309a3d5c09497fa0eed11e951eec82a71c5299e6ebd9c5523a2ebdf85396ca"
+    },
+    {
+      "filename": "09_power_loss_backup_weak_trace.csv",
+      "size_bytes": 21736,
+      "sha256": "473c3fdc24e4a773007c578acfd2f15586b3ff2fa401676e61e89989fcba5305"
+    },
+    {
+      "filename": "10_power_loss_no_backup_summary.json",
+      "size_bytes": 470,
+      "sha256": "a4dd12464513d7438d9f3591660ad0eb3203dd2d971dcb2c34164f41dc07e021"
+    },
+    {
+      "filename": "10_power_loss_no_backup_trace.csv",
+      "size_bytes": 17871,
+      "sha256": "2a1f4907eae132b4c165bd8cf899fc954cbbb7616bd13e9f99f151effc503d10"
+    },
+    {
+      "filename": "11_disturbance_15n_cap_50n_summary.json",
+      "size_bytes": 511,
+      "sha256": "38898cb6ff8bea3339921ca699e38646c6e82410d77b8e1bd90b2ea5e09914c2"
+    },
+    {
+      "filename": "11_disturbance_15n_cap_50n_trace.csv",
+      "size_bytes": 22578,
+      "sha256": "4fbfbf9e5cb4dafbe104bfdbfd43e4538d5228a6f032931c3d268f1914410199"
+    },
+    {
+      "filename": "12_disturbance_30n_cap_25n_summary.json",
+      "size_bytes": 486,
+      "sha256": "2ebb1c10af75028c47c9c4029328b83dedd0b8fca93b1cdf334f3c770882b3ad"
+    },
+    {
+      "filename": "12_disturbance_30n_cap_25n_trace.csv",
+      "size_bytes": 19231,
+      "sha256": "974252b8b2a8ac3dd0b465f15dfccaab111fe4f687a38f6569106cf0f5dadd7e"
+    },
+    {
+      "filename": "13_combined_moderate_summary.json",
+      "size_bytes": 485,
+      "sha256": "c8f024953ba400e74afafcda02701f1ebd6f4f03b0e432824b565a50de41b565"
+    },
+    {
+      "filename": "13_combined_moderate_trace.csv",
+      "size_bytes": 24369,
+      "sha256": "7cf919ceca6217f78d6936246cc5c1b217a8fba891a574e542c29b12b890d653"
+    },
+    {
+      "filename": "14_combined_severe_summary.json",
+      "size_bytes": 480,
+      "sha256": "5b795be2e90945a72537327870b783a419cc78ac8918de7ef6f52a54ec5bc065"
+    },
+    {
+      "filename": "14_combined_severe_trace.csv",
+      "size_bytes": 18902,
+      "sha256": "8175af38d1004fc68f707df5e365c8e3731262ae8af195360d20da9c11f85654"
+    },
+    {
+      "filename": "campaign_summary.csv",
+      "size_bytes": 2617,
+      "sha256": "f8830889499b8cd9360022f0c554fbf6b469e5f001b92a21c73dd0c2715ca52c"
+    },
+    {
+      "filename": "campaign_summary.json",
+      "size_bytes": 9282,
+      "sha256": "e66297e2f5f6aa34559bbcc0b1fdc5d0052c60c442b56c5c5fdd0295db87ff45"
+    }
+  ]
+}
