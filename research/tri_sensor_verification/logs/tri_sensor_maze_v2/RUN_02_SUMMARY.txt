@@ -1,0 +1,73 @@
+==================================================================================
+EXPERIMENT LOG SUMMARY — RUN #2 (tri_sensor_maze_v2)
+Project: Tri-Sensor Self-Verification & Fault Isolation in 3D Maze Exploration
+Date: 2026-12-02T15:48:15+07:00
+Status: Simulation-Only Benchmark (NOT Gate B Authorized; No Hardware Validation)
+==================================================================================
+
+1. RUN #2 UPGRADES OVER RUN #1
+------------------------------
+- Layer 1B Physical Step-Velocity Guard (bounded_braking.py inspired):
+  max_step_speed_m_per_s = 4.25 m/s (0.85 m/step + 0.50 m noise margin = 1.35 m/step).
+- Layer 3 Winsorized Deterministic Page CUSUM:
+  Decouples spike gate (raw z > 3.2) from drift accumulator (z_cusum = min(z, 3.2)).
+  NOTE: Deterministic Page CUSUM reflects at 0 and is NOT Ville-anytime-valid.
+- Layer 4B Universal Recovery Probation Gate (CEO PR #13 Review Fix):
+  Enforced uniformly across all fusion branches; never readmits quarantined sensors early.
+- Multi-Seed Statistical Evaluation: 5 deterministic seeds x 20 scenarios x 3 arms
+  = 300 full 3D subterranean maze episodes with Mean +/- Std & 95% CI.
+
+2. SEED-0 DIRECT COMPARISON (IDENTICAL SEEDS TO RUN #1, 20 SCENARIOS)
+---------------------------------------------------------------------
+Arm                     Mean RMSE   Max RMSE  Worst Tick  SimColl  Mean Cov  Mean FAR
+----------------------------------------------------------------------------------
+NAIVE_AVG                0.6037 m   1.7375 m    3.0365 m      111     57.7%     0.00%
+TWO_SENSOR_MIN_SIGMA     0.7039 m   4.4080 m    7.3839 m       65     59.4%     0.00%
+TRI_SENSOR_VERIFIER      0.0411 m   0.0540 m    0.1131 m        0     62.0%     0.13%
+
+3. MULTI-SEED AGGREGATE (5 SEEDS x 20 SCENARIOS = 100 EPISODES / ARM)
+---------------------------------------------------------------------
+Arm                       RMSE Mean +/- 95%CI    Cov Mean +/- 95%CI  Total SimColl  Mean Iso  Mean FAR
+----------------------------------------------------------------------------------------------------
+NAIVE_AVG                 0.6326 +/- 0.1184 m         60.6 +/- 2.3%            391      5.0%     0.00%
+TWO_SENSOR_MIN_SIGMA      0.6102 +/- 0.2139 m         59.8 +/- 2.6%            347      5.0%     0.00%
+TRI_SENSOR_VERIFIER       0.0416 +/- 0.0010 m         62.1 +/- 2.2%              1     95.7%     0.08%
+
+4. RUN #1 vs. RUN #2 ABLATION (SAME SEED-0, TRI_SENSOR_VERIFIER)
+-----------------------------------------------------------------
+Scenario                             V1 FAR   V2 FAR  V2 Prob%   V1 RMSE   V2 RMSE  V1 Lat  V2 Lat
+------------------------------------------------------------------------------------------------
+00_NOMINAL_ALL_HEALTHY                 0.0%     0.0%      0.0%    0.0344    0.0344       -       -
+01_S1_VIO_GRADUAL_DRIFT                0.0%     0.0%      0.0%    0.0540    0.0540       6       6
+02_S2_LIDAR_GRADUAL_DRIFT              0.0%     0.0%      0.0%    0.0421    0.0421       5       5
+03_S3_UWB_GRADUAL_DRIFT                0.0%     0.0%      0.0%    0.0375    0.0375       6       6
+04_S1_VIO_HEAVY_DRIFT                  0.0%     0.0%      0.0%    0.0429    0.0429       1       1
+05_S2_LIDAR_HEAVY_DRIFT                0.0%     0.0%      0.0%    0.0380    0.0380       2       2
+06_S3_UWB_HEAVY_DRIFT                  0.0%     0.0%      0.0%    0.0367    0.0367       1       1
+10_S1_VIO_OUTLIER_BURSTS              67.6%     0.0%     43.2%    0.0445    0.0417       0       0
+11_S2_LIDAR_OUTLIER_BURSTS            50.0%     0.0%     33.3%    0.0401    0.0386       6       6
+12_S3_UWB_OUTLIER_BURSTS              69.2%     2.6%     33.3%    0.0354    0.0354       0       0
+19_DUAL_S1_DRIFT_S2_FREEZE             0.0%     0.0%      0.0%    0.0452    0.0452       1       1
+
+5. AUDIT EVENT BREAKDOWN (SEED-0 SEPARATED AUDIT LOG)
+-----------------------------------------------------
+Total separated audit events: 564
+  * FAIL_CLOSED_ABSTAIN     : 32
+  * FREEZE_DETECTED         : 116
+  * PHYSICAL_REJECT         : 133
+  * QUARANTINE_ISOLATED     : 252
+  * SENSOR_RECOVERED        : 9
+  * VELOCITY_GUARD_REJECT   : 22
+
+6. REMAINING KNOWN LIMITATIONS (FOR RUN #3 & RUN #4)
+----------------------------------------------------
+1) Recovery Probation Availability Trade-off on OUTLIER_BURSTS:
+   Non-probation FAR dropped to ~0%, while legitimate 4-step recovery probation
+   keeps recently spiked channels out of fusion briefly (2 healthy peers continue).
+2) Gradual Drift Onset Latency (~5-6 steps):
+   Inherent noise-floor detectability limit for 0.030 m/step drift.
+3) Common-Mode Simultaneous Drift (2 sensors drifting identically):
+   Not yet mitigated; planned for Run #3 / Run #4 (dynamics check / on-demand anchor).
+4) Uncertainty Covariance Output for RobustTubeCLBF:
+   Planned next in Step 2 (exporting cov_p / uncertainty_radius_m into v9/robust_tube_clbf.py).
+==================================================================================

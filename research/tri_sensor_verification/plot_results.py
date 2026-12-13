@@ -1,11 +1,12 @@
 """
-Publication-Grade Plotting Suite for My Tri-Sensor Maze Experiment.
+Publication-Grade Plotting Suite for Tri-Sensor Maze Experiment (Run #2).
 
-Generates 4 high-resolution (300 DPI) figures directly from the saved run logs:
+Generates high-resolution (300 DPI) figures directly from the saved run logs:
   1. fig1_rmse_across_all_scenarios.png : RMSE comparison across all 20 scenarios (3 Arms)
   2. fig2_maze_trajectories_showcase.png: Actual 2D maze exploration paths under faults
   3. fig3_drift_cusum_quarantine.png    : Time-series of S1 Heavy Drift + CUSUM + Quarantine
   4. fig4_sensor_fault_heatmap.png      : 3 Sensors x 6 Fault Types Matrix (RMSE & Latency)
+  5. fig5_run1_vs_run2_ablation.png     : Run #1 vs Run #2 FAR ablation + Multi-Seed 95% CI
 """
 
 from __future__ import annotations
@@ -45,41 +46,25 @@ def generate_all_plots(run_dir: str | None = None) -> List[Path]:
     # ------------------------------------------------------------------
     scen_ids = list(dict.fromkeys(r["scenario_id"] for r in summaries))
     arms = ["NAIVE_AVG", "TWO_SENSOR_MIN_SIGMA", "TRI_SENSOR_VERIFIER"]
-    arm_labels = ["Naive Avg (No Check)", "2-Sensor Min-Sigma (sensing.py)", "Tri-Sensor Verifier (Proposed)"]
+    arm_labels = ["Naive Avg (No Check)", "2-Sensor Min-Sigma (sensing.py)", "Tri-Sensor Verifier (Run #2)"]
     arm_colors = ["#e74c3c", "#f39c12", "#10b981"]
-
-    def _numeric_or_nan(val: Any) -> float:
-        if isinstance(val, (int, float)) and np.isfinite(val):
-            return float(val)
-        return float("nan")
 
     fig, ax = plt.subplots(figsize=(16, 6.5), dpi=300)
     x = np.arange(len(scen_ids))
     width = 0.27
     for i, (arm, label, col) in enumerate(zip(arms, arm_labels, arm_colors)):
-        raw_vals = [
-            _numeric_or_nan(
-                next(r["position_rmse_m"] for r in summaries if r["scenario_id"] == sid and r["arm"] == arm)
+        vals = [
+            next(
+                (r["position_rmse_m"] if r["position_rmse_m"] is not None else 0.0)
+                for r in summaries
+                if r["scenario_id"] == sid and r["arm"] == arm
             )
             for sid in scen_ids
         ]
-        plot_vals = [0.0 if np.isnan(v) else v for v in raw_vals]
-        bars = ax.bar(x + (i - 1) * width, plot_vals, width, label=label, color=col, edgecolor="black", linewidth=0.5)
-        for bar, rv in zip(bars, raw_vals):
-            if np.isnan(rv):
-                ax.text(
-                    bar.get_x() + bar.get_width() / 2.0,
-                    0.05,
-                    "Unavail.",
-                    ha="center",
-                    va="bottom",
-                    fontsize=6.5,
-                    rotation=90,
-                    color="#64748b",
-                )
+        ax.bar(x + (i - 1) * width, vals, width, label=label, color=col, edgecolor="black", linewidth=0.5)
 
     ax.set_ylabel("Display Position RMSE (m) — Lower is Better", fontsize=11, fontweight="bold")
-    ax.set_title("Tri-Sensor Self-Verification Benchmark: Display Position RMSE Across All 20 Maze Scenarios", fontsize=13, fontweight="bold")
+    ax.set_title("Tri-Sensor Self-Verification (Run #2): Display Position RMSE Across All 20 Maze Scenarios", fontsize=13, fontweight="bold")
     ax.set_xticks(x)
     ax.set_xticklabels([s[3:] for s in scen_ids], rotation=35, ha="right", fontsize=8.5)
     ax.legend(loc="upper left", fontsize=10)
@@ -130,7 +115,7 @@ def generate_all_plots(run_dir: str | None = None) -> List[Path]:
         ax.grid(True, ls=":", alpha=0.5)
         ax.legend(loc="upper left", fontsize=7.5)
 
-    fig.suptitle("3D Subterranean Maze Trajectories: Naive Fusion vs. Tri-Sensor Self-Verification", fontsize=14, fontweight="bold")
+    fig.suptitle("3D Subterranean Maze Trajectories (Run #2): Naive Fusion vs. Tri-Sensor Self-Verification", fontsize=14, fontweight="bold")
     plt.tight_layout()
     p2 = fig_dir / "fig2_maze_trajectories_showcase.png"
     fig.savefig(p2)
@@ -138,7 +123,7 @@ def generate_all_plots(run_dir: str | None = None) -> List[Path]:
     generated.append(p2)
 
     # ------------------------------------------------------------------
-    # Figure 3: Time-Series of S1 Heavy Drift, Page CUSUM & Quarantine Exclusion
+    # Figure 3: Time-Series of S1 Heavy Drift, Winsorized Page CUSUM & Quarantine
     # ------------------------------------------------------------------
     rows = showcase["04_S1_VIO_HEAVY_DRIFT"]["TRI_SENSOR_VERIFIER"]
     steps = [r["step"] for r in rows]
@@ -164,17 +149,17 @@ def generate_all_plots(run_dir: str | None = None) -> List[Path]:
         ax1.axvline(q_start, color="#dc2626", ls="--", lw=1.8, label=f"S1 Quarantined & Excluded (Step {q_start})")
         ax1.axvspan(q_start, max(steps), color="#fee2e2", alpha=0.35)
     ax1.set_ylabel("X Position (m)", fontsize=11, fontweight="bold")
-    ax1.set_title("Live Fault Isolation: S1_VIO Heavy Drift Rejected from Display & Control", fontsize=13, fontweight="bold")
+    ax1.set_title("Live Fault Isolation (Run #2): S1_VIO Heavy Drift Rejected from Display & Control", fontsize=13, fontweight="bold")
     ax1.legend(loc="upper left", fontsize=9)
     ax1.grid(True, ls="--", alpha=0.45)
 
-    ax2.plot(steps, c12, color="#ef4444", lw=2.0, label="Page CUSUM (S1 vs S2)")
-    ax2.plot(steps, c13, color="#f97316", lw=2.0, ls="--", label="Page CUSUM (S1 vs S3)")
-    ax2.plot(steps, c23, color="#10b981", lw=2.2, label="Page CUSUM (S2 vs S3 — Healthy Pair)")
+    ax2.plot(steps, c12, color="#ef4444", lw=2.0, label="Winsorized Page CUSUM (S1 vs S2)")
+    ax2.plot(steps, c13, color="#f97316", lw=2.0, ls="--", label="Winsorized Page CUSUM (S1 vs S3)")
+    ax2.plot(steps, c23, color="#10b981", lw=2.2, label="Winsorized Page CUSUM (S2 vs S3 — Healthy Pair)")
     ax2.axhline(4.0, color="black", ls=":", lw=1.6, label="CUSUM Alarm Threshold (h = 4.0)")
     ax2.set_xlabel("Exploration Step", fontsize=11, fontweight="bold")
     ax2.set_ylabel("Page CUSUM Statistic", fontsize=11, fontweight="bold")
-    ax2.set_title("Pairwise Deterministic Page CUSUM Cross-Check (S1 disagrees with BOTH S2 & S3)", fontsize=12, fontweight="bold")
+    ax2.set_title("Pairwise Deterministic Winsorized Page CUSUM Cross-Check (NOT Ville-Anytime-Valid)", fontsize=12, fontweight="bold")
     ax2.legend(loc="upper left", fontsize=9)
     ax2.grid(True, ls="--", alpha=0.45)
 
@@ -205,21 +190,20 @@ def generate_all_plots(run_dir: str | None = None) -> List[Path]:
                 r for r in summaries
                 if r["target_sensor"] == s and r["fault_category"] == ft and r["arm"] == "TRI_SENSOR_VERIFIER"
             )
-            rmse_val = _numeric_or_nan(row["position_rmse_m"])
-            mat_rmse[i, j] = rmse_val
+            mat_rmse[i, j] = row["position_rmse_m"] if row["position_rmse_m"] is not None else np.nan
             mat_lat[i, j] = row["detection_latency_steps"] if row["detection_latency_steps"] is not None else -1
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(15, 5), dpi=300)
-    im1 = ax1.imshow(np.nan_to_num(mat_rmse, nan=0.0), cmap="YlGn", vmin=0.0, vmax=0.15, aspect="auto")
+    im1 = ax1.imshow(mat_rmse, cmap="YlGn", vmin=0.0, vmax=0.15, aspect="auto")
     ax1.set_xticks(range(len(fault_types)))
     ax1.set_xticklabels(fault_types, rotation=25, ha="right", fontsize=9)
     ax1.set_yticks(range(len(sensors)))
     ax1.set_yticklabels(sensors, fontsize=10, fontweight="bold")
-    ax1.set_title("Tri-Sensor Verifier: Display RMSE (m)\n(All Sensors x All Fault Modes)", fontsize=11, fontweight="bold")
+    ax1.set_title("Tri-Sensor Verifier (Run #2): Display RMSE (m)\n(All Sensors x All Fault Modes)", fontsize=11, fontweight="bold")
     for i in range(len(sensors)):
         for j in range(len(fault_types)):
-            label_txt = "Unavailable" if np.isnan(mat_rmse[i, j]) else f"{mat_rmse[i, j]:.3f}m"
-            ax1.text(j, i, label_txt, ha="center", va="center", fontweight="bold", color="black")
+            txt = f"{mat_rmse[i, j]:.3f}m" if np.isfinite(mat_rmse[i, j]) else "Unavail"
+            ax1.text(j, i, txt, ha="center", va="center", fontweight="bold", color="black")
     fig.colorbar(im1, ax=ax1, shrink=0.8)
 
     im2 = ax2.imshow(mat_lat, cmap="Blues", vmin=0, vmax=6, aspect="auto")
@@ -241,6 +225,88 @@ def generate_all_plots(run_dir: str | None = None) -> List[Path]:
     fig.savefig(p4)
     plt.close(fig)
     generated.append(p4)
+
+    # ------------------------------------------------------------------
+    # Figure 5: Run #1 vs Run #2 Ablation (OUTLIER_BURSTS FAR) + Multi-Seed 95% CI
+    # ------------------------------------------------------------------
+    multi_seed_csv = root / "multi_seed_summary.csv"
+    v1_csv = root.parent / "tri_sensor_maze_v1" / "summary_table.csv"
+    if multi_seed_csv.is_file() and v1_csv.is_file():
+        with open(v1_csv, "r", encoding="utf-8") as f:
+            v1_rows = [r for r in csv.DictReader(f) if r["arm"] == "TRI_SENSOR_VERIFIER"]
+        with open(multi_seed_csv, "r", encoding="utf-8") as f:
+            ms_rows = list(csv.DictReader(f))
+
+        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(15, 5.6), dpi=300)
+
+        # Panel A: Run #1 vs Run #2 FAR on OUTLIER_BURSTS & Overall Mean
+        burst_sids = [
+            "10_S1_VIO_OUTLIER_BURSTS",
+            "11_S2_LIDAR_OUTLIER_BURSTS",
+            "12_S3_UWB_OUTLIER_BURSTS",
+        ]
+        labels_a = ["S1_VIO\nOutliers", "S2_LIDAR\nOutliers", "S3_UWB\nOutliers", "All 20\nMean FAR"]
+        v1_fars = [float(next(r["false_alarm_rate_pct"] for r in v1_rows if r["scenario_id"] == sid)) for sid in burst_sids]
+        v1_fars.append(float(np.mean([float(r["false_alarm_rate_pct"]) for r in v1_rows])))
+
+        v2_tri_s0 = [r for r in summaries if r["arm"] == "TRI_SENSOR_VERIFIER"]
+        v2_fars = [float(next(r["false_alarm_rate_pct"] for r in v2_tri_s0 if r["scenario_id"] == sid)) for sid in burst_sids]
+        v2_fars.append(float(np.mean([float(r["false_alarm_rate_pct"]) for r in v2_tri_s0])))
+
+        xa = np.arange(len(labels_a))
+        w = 0.34
+        b1 = ax1.bar(xa - w / 2, v1_fars, w, label="Run #1 (Unclipped CUSUM)", color="#ef4444", edgecolor="black", lw=0.6)
+        b2 = ax1.bar(xa + w / 2, v2_fars, w, label="Run #2 (Winsorized CUSUM + Vel Guard)", color="#10b981", edgecolor="black", lw=0.6)
+        for bar, val in zip(b1, v1_fars):
+            ax1.text(bar.get_x() + bar.get_width() / 2, val + 1.2, f"{val:.1f}%", ha="center", va="bottom", fontsize=9, fontweight="bold")
+        for bar, val in zip(b2, v2_fars):
+            ax1.text(bar.get_x() + bar.get_width() / 2, val + 1.2, f"{val:.1f}%", ha="center", va="bottom", fontsize=9, fontweight="bold", color="#047857")
+        ax1.set_xticks(xa)
+        ax1.set_xticklabels(labels_a, fontsize=9.5, fontweight="bold")
+        ax1.set_ylim(0, max(v1_fars) * 1.18)
+        ax1.set_ylabel("Non-Probation False Alarm Rate (%)", fontsize=10.5, fontweight="bold")
+        ax1.set_title("Run #1 vs. Run #2: Elimination of CUSUM Spike-Poisoning", fontsize=11.5, fontweight="bold")
+        ax1.legend(loc="upper right", fontsize=9)
+        ax1.grid(True, axis="y", ls="--", alpha=0.45)
+
+        # Panel B: Multi-Seed Aggregate RMSE & Coverage across 300 Episodes (5 seeds x 20 scenarios x 3 arms)
+        ep_csv = root / "multi_seed_episodes.csv"
+        with open(ep_csv, "r", encoding="utf-8") as f:
+            ep_rows = list(csv.DictReader(f))
+        arm_short = ["Naive Avg", "2-Sensor\nMin-Sigma", "Tri-Sensor\nRun #2"]
+        cov_means, cov_cis, coll_totals = [], [], []
+        for arm in arms:
+            a_eps = [r for r in ep_rows if r["arm"] == arm]
+            covs = [float(r["true_maze_coverage_pct"]) for r in a_eps]
+            cov_means.append(float(np.mean(covs)))
+            cov_cis.append(1.96 * float(np.std(covs, ddof=1)) / np.sqrt(len(covs)))
+            coll_totals.append(sum(int(r["simulation_collision_ticks"]) for r in a_eps))
+
+        xb = np.arange(len(arms))
+        bars = ax2.bar(xb, cov_means, yerr=cov_cis, capsize=6, width=0.52, color=arm_colors, edgecolor="black", lw=0.7)
+        for bar, cm, ci, ct in zip(bars, cov_means, cov_cis, coll_totals):
+            ax2.text(
+                bar.get_x() + bar.get_width() / 2,
+                cm + ci + 1.5,
+                f"{cm:.1f}% +/- {ci:.1f}%\n({ct} sim coll.)",
+                ha="center",
+                va="bottom",
+                fontsize=8.8,
+                fontweight="bold",
+            )
+        ax2.set_xticks(xb)
+        ax2.set_xticklabels(arm_short, fontsize=9.5, fontweight="bold")
+        ax2.set_ylim(0, max(cov_means) + 18)
+        ax2.set_ylabel("Mean 3D Maze Coverage (%) +/- 95% CI", fontsize=10.5, fontweight="bold")
+        n_seeds = payload.get("num_seeds", 5)
+        ax2.set_title(f"Multi-Seed Benchmark ({n_seeds} Seeds x 20 Scenarios = {n_seeds*60} Runs)\nCoverage Stability & Simulation Collision Ticks", fontsize=11.5, fontweight="bold")
+        ax2.grid(True, axis="y", ls="--", alpha=0.45)
+
+        plt.tight_layout()
+        p5 = fig_dir / "fig5_run1_vs_run2_ablation.png"
+        fig.savefig(p5)
+        plt.close(fig)
+        generated.append(p5)
 
     for p in generated:
         print(f"Saved plot: {p}")
