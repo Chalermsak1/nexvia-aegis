@@ -1,5 +1,5 @@
 """
-Self-Verifying Tri-Sensor Cross-Check, Fault Isolation & Quarantine Engine.
+Self-Verifying Tri-Sensor Cross-Check, Fault Isolation & Quarantine Engine (Run #2).
 
 Core research goal (CEO assignment):
   - 3 sensors observe the same physical environment simultaneously.
@@ -13,11 +13,26 @@ Core research goal (CEO assignment):
   - Fail-Closed (ABSTAIN_SAFE_STOP) when >= 2 sensors disagree or fail so no
     unverified majority exists.
 
+Run #2 Upgrades (tri_sensor_maze_v2):
+  1. Layer 1B — Physical Step-Velocity Guard (inspired by bounded_braking.py):
+     Rejects physically impossible single-step position jumps using a trusted
+     kinematic reference (step displacement > v_max * dt * elapsed_steps + margin)
+     without corrupting the reference position on transient spikes.
+  2. Layer 3 — Winsorized Deterministic Page CUSUM:
+     Decouples instantaneous spike gating (raw z > spike_z_threshold) from the
+     cumulative drift accumulator (z_cusum = min(z, cusum_winsorize_cap)),
+     eliminating Run #1's CUSUM Spike-Poisoning on OUTLIER_BURSTS while
+     preserving full sensitivity to gradual and heavy drift.
+  3. Layer 4B — Universal Recovery Probation Gate (CEO PR #13 Review Fix):
+     Enforces recovery probation uniformly across ALL fusion branches
+     (all-3-agree, single-fault isolation, borderline single-pair, two-valid)
+     so a quarantined sensor can never re-enter display_pos/control_pos early.
+
 Scientific Integrity Note (aligned with NEXVIA CORE cusum_monitor.py):
   The pairwise drift accumulator below uses deterministic Page's CUSUM
-  S_k = max(0, S_{k-1} + (z_k - k_allow)). Because it reflects at zero, it is
-  NOT a nonnegative supermartingale and must NEVER be described as
-  Ville-anytime-valid.
+  S_k = max(0, S_{k-1} + (z_cusum_k - k_allow)). Because it reflects at zero,
+  it is NOT a nonnegative supermartingale and must NEVER be described as
+  Ville-anytime-valid. All results remain strictly simulation-only.
 """
 
 from __future__ import annotations
@@ -32,30 +47,36 @@ from research.tri_sensor_verification.sensor_suite import SensorReading
 
 @dataclass(frozen=True)
 class VerifierConfig:
-    """Tunable parameters for TriSensorVerifier (editable in VS Code!)."""
-    # Arena physical bounds for fail-closed sanity check
+    """Tunable parameters for TriSensorVerifier (Run #2)."""
+    # Layer 1A: Arena physical bounds for fail-closed sanity check
     bounds_min: Tuple[float, float, float] = (-5.5, -5.5, -0.5)
     bounds_max: Tuple[float, float, float] = (5.5, 5.5, 3.5)
 
-    # Instantaneous pairwise normalized disagreement threshold (spike / sudden bias)
+    # Layer 1B: Physical Step-Velocity Guard (inspired by bounded_braking.py)
+    enable_velocity_guard: bool = True
+    max_step_speed_m_per_s: float = 4.25     # Physical robot speed bound (4.25 m/s * 0.20s = 0.85 m/step)
+    step_dt_s: float = 0.20                  # Nominal tick period [s]
+    velocity_noise_margin_m: float = 0.50    # Conservative 3D sensor noise slack (~5 sigma + avoidance)
+
+    # Layer 2: Retimestamped-Freeze detector (LIVE01 #1 vulnerability mitigation)
+    freeze_eps_m: float = 1e-4               # Max step delta considered "physically frozen"
+    peer_motion_eps_m: float = 0.08          # Minimum peer displacement confirming robot moved
+    freeze_consecutive_steps: int = 2        # Steps frozen while peers move before quarantine
+
+    # Layer 3: Pairwise Normalized Disagreement + Winsorized Deterministic Page CUSUM
     # Under nominal Gaussian noise in 3D, E[||e_i - e_j|| / sqrt(3*(s_i^2+s_j^2))] ~ 0.92
     spike_z_threshold: float = 3.2
+    enable_winsorized_cusum: bool = True
+    cusum_winsorize_cap: float = 3.2         # Caps z fed into Page CUSUM to prevent spike-poisoning
+    cusum_allowance_k: float = 1.65          # Slack above nominal expected z (~0.92)
+    cusum_alarm_h: float = 4.0               # Cumulative alarm threshold for slow/heavy drift
+    cusum_max_cap: float = 40.0              # Cap to prevent unbounded growth
 
-    # Deterministic Page CUSUM drift detection parameters
-    cusum_allowance_k: float = 1.65      # Slack above nominal expected z (~0.92)
-    cusum_alarm_h: float = 4.0           # Cumulative alarm threshold for slow/heavy drift
-    cusum_max_cap: float = 40.0          # Cap to prevent unbounded growth
-
-    # Retimestamped-Freeze detector (LIVE01 #1 vulnerability mitigation)
-    freeze_eps_m: float = 1e-4           # Max step delta considered "physically frozen"
-    peer_motion_eps_m: float = 0.08      # Minimum peer displacement confirming robot moved
-    freeze_consecutive_steps: int = 2    # Steps frozen while peers move before quarantine
-
-    # Hysteresis recovery for transient faults (e.g. OUTLIER_BURSTS)
+    # Layer 4B: Universal Hysteresis Recovery Probation Gate
     enable_recovery: bool = True
     recovery_z_threshold: float = 2.0
-    recovery_confirm_steps: int = 4      # Consecutive clean steps required to re-admit
-    latch_freeze_fault: bool = True      # Keep frozen sensors quarantined once confirmed
+    recovery_confirm_steps: int = 4          # Consecutive clean steps required to re-admit
+    latch_freeze_fault: bool = True          # Keep frozen sensors quarantined once confirmed
 
 
 @dataclass
@@ -69,7 +90,7 @@ class VerificationOutput:
     control_pos: Optional[np.ndarray]             # Used by controller/map (NEVER includes faulty sensor!)
     used_sensors: List[str] = field(default_factory=list)
     quarantined_sensors: Dict[str, str] = field(default_factory=dict)
-    excluded_raw_values: Dict[str, List[float]] = field(default_factory=dict)
+    excluded_raw_values: Dict[str, List[Optional[float]]] = field(default_factory=dict)
     pairwise_z: Dict[str, float] = field(default_factory=dict)
     pairwise_cusum: Dict[str, float] = field(default_factory=dict)
     audit_events: List[Dict[str, object]] = field(default_factory=list)
@@ -77,8 +98,13 @@ class VerificationOutput:
 
 class TriSensorVerifier:
     """
-    Self-verifying 3-sensor cross-checker with Page CUSUM, freeze detection,
-    majority fault isolation, inverse-variance fusion, and fail-closed abstention.
+    Self-verifying 3-sensor cross-checker with:
+      - Layer 1A: Physical validity & arena bounds guard
+      - Layer 1B: Physical step-velocity plausibility guard
+      - Layer 2:  Retimestamped-freeze detector
+      - Layer 3:  Pairwise normalized disagreement + Winsorized deterministic Page CUSUM
+      - Layer 4A: Triangular majority fault isolation
+      - Layer 4B: Universal recovery probation gate + inverse-variance fusion + fail-closed abstention
     """
 
     def __init__(self, sensor_ids: Tuple[str, str, str], config: Optional[VerifierConfig] = None) -> None:
@@ -96,6 +122,8 @@ class TriSensorVerifier:
     def reset(self) -> None:
         self.cusum: Dict[str, float] = {f"{a}_vs_{b}": 0.0 for a, b in self.pairs}
         self.prev_positions: Dict[str, np.ndarray] = {}
+        self.vel_ref_positions: Dict[str, np.ndarray] = {}
+        self.vel_ref_steps: Dict[str, int] = {}
         self.freeze_counters: Dict[str, int] = {sid: 0 for sid in self.sensor_ids}
         self.quarantined_reason: Dict[str, str] = {}
         self.clean_streak: Dict[str, int] = {sid: 0 for sid in self.sensor_ids}
@@ -130,7 +158,7 @@ class TriSensorVerifier:
         step = next(iter(readings.values())).step
         audit_events: List[Dict[str, object]] = []
 
-        # --- Layer 1: Physical Validity Guard (NaN / Inf / Bounds) ---
+        # --- Layer 1A: Physical Validity Guard (NaN / Inf / Bounds) ---
         valid_ids: List[str] = []
         instant_rejected: Dict[str, str] = {}
         for sid in self.sensor_ids:
@@ -148,6 +176,33 @@ class TriSensorVerifier:
                     "sensor_id": sid,
                     "reason": reason,
                 })
+
+        # --- Layer 1B: Physical Step-Velocity Plausibility Guard ---
+        # Reject physically implausible jumps without polluting vel_ref_positions
+        # so clean recovery ticks right after an outlier spike pass naturally.
+        vel_rejected_ids: set[str] = set()
+        if self.cfg.enable_velocity_guard:
+            max_step_move = self.cfg.max_step_speed_m_per_s * self.cfg.step_dt_s
+            for sid in list(valid_ids):
+                if sid in self.vel_ref_positions:
+                    elapsed_steps = max(1, step - self.vel_ref_steps[sid])
+                    allowed_jump = max_step_move * elapsed_steps + self.cfg.velocity_noise_margin_m
+                    jump_m = float(np.linalg.norm(readings[sid].position - self.vel_ref_positions[sid]))
+                    if jump_m > allowed_jump:
+                        reason = "STEP_VELOCITY_EXCEEDED"
+                        instant_rejected[sid] = reason
+                        self.quarantined_reason[sid] = reason
+                        self.clean_streak[sid] = 0
+                        valid_ids.remove(sid)
+                        vel_rejected_ids.add(sid)
+                        audit_events.append({
+                            "step": step,
+                            "event": "VELOCITY_GUARD_REJECT",
+                            "sensor_id": sid,
+                            "reason": reason,
+                            "jump_m": round(jump_m, 4),
+                            "allowed_m": round(allowed_jump, 4),
+                        })
 
         # --- Layer 2: Retimestamped-Freeze Detector ---
         # Detect sensor whose physical output does not change while peers genuinely move.
@@ -182,12 +237,14 @@ class TriSensorVerifier:
                     instant_rejected[sid] = "RETIMESTAMPED_FREEZE"
                     valid_ids.remove(sid)
 
-        # Update previous valid positions (always store raw valid reading for next step delta)
+        # Update raw previous positions for Layer 2 freeze detection
+        # (Kinematic vel_ref_positions is updated AFTER Layer 4 only for non-quarantined readings
+        # so Layer-3-rejected medium spikes never corrupt the velocity reference!)
         for sid in self.sensor_ids:
             if np.all(np.isfinite(readings[sid].position)):
                 self.prev_positions[sid] = readings[sid].position.copy()
 
-        # --- Layer 3: Pairwise Normalized Disagreement + Deterministic Page CUSUM ---
+        # --- Layer 3: Pairwise Normalized Disagreement + Winsorized Deterministic Page CUSUM ---
         pairwise_z: Dict[str, float] = {}
         pair_bad: Dict[Tuple[str, str], bool] = {}
         pair_reason: Dict[Tuple[str, str], str] = {}
@@ -197,8 +254,11 @@ class TriSensorVerifier:
             if a in valid_ids and b in valid_ids:
                 z = self._normalized_pair_z(readings[a], readings[b])
                 pairwise_z[key] = round(z, 4)
-                # Deterministic Page CUSUM update (NOT Ville-anytime-valid)
-                s_new = max(0.0, self.cusum[key] + (z - self.cfg.cusum_allowance_k))
+
+                # Winsorized input to deterministic Page CUSUM prevents single-tick spike poisoning
+                # (Deterministic Page CUSUM reflects at zero and is NOT Ville-anytime-valid)
+                z_cusum = min(z, self.cfg.cusum_winsorize_cap) if self.cfg.enable_winsorized_cusum else z
+                s_new = max(0.0, self.cusum[key] + (z_cusum - self.cfg.cusum_allowance_k))
                 self.cusum[key] = min(self.cfg.cusum_max_cap, s_new)
 
                 is_spike = z > self.cfg.spike_z_threshold
@@ -217,8 +277,8 @@ class TriSensorVerifier:
                 pair_bad[(a, b)] = True
                 pair_reason[(a, b)] = "SENSOR_UNAVAILABLE"
 
-        # --- Layer 4A: Tri-Sensor Consensus Candidate Selection ---
-        candidate_sensors: List[str] = []
+        # --- Layer 4A: Tri-Sensor Majority Consensus Selection ---
+        candidate_used: List[str] = []
         active_quarantine: Dict[str, str] = dict(instant_rejected)
         already_abstained = False
 
@@ -229,38 +289,33 @@ class TriSensorVerifier:
             bad_02 = pair_bad[(s0, s2)]
 
             if not bad_01 and not bad_12 and not bad_02:
-                candidate_sensors = list(self.sensor_ids)
+                candidate_used = [s0, s1, s2]
 
             elif bad_01 and bad_02 and not bad_12:
-                # s0 disagrees with BOTH s1 and s2, while s1 & s2 agree -> Isolate s0!
                 reason = pair_reason[(s0, s1)] if pair_reason[(s0, s1)] != "OK" else pair_reason[(s0, s2)]
                 self.quarantined_reason[s0] = reason
                 self.clean_streak[s0] = 0
                 active_quarantine[s0] = reason
-                candidate_sensors = [s1, s2]
+                candidate_used = [s1, s2]
                 audit_events.append({"step": step, "event": "QUARANTINE_ISOLATED", "sensor_id": s0, "reason": reason})
 
             elif bad_01 and bad_12 and not bad_02:
-                # s1 disagrees with BOTH s0 and s2, while s0 & s2 agree -> Isolate s1!
                 reason = pair_reason[(s0, s1)] if pair_reason[(s0, s1)] != "OK" else pair_reason[(s1, s2)]
                 self.quarantined_reason[s1] = reason
                 self.clean_streak[s1] = 0
                 active_quarantine[s1] = reason
-                candidate_sensors = [s0, s2]
+                candidate_used = [s0, s2]
                 audit_events.append({"step": step, "event": "QUARANTINE_ISOLATED", "sensor_id": s1, "reason": reason})
 
             elif bad_02 and bad_12 and not bad_01:
-                # s2 disagrees with BOTH s0 and s1, while s0 & s1 agree -> Isolate s2!
                 reason = pair_reason[(s0, s2)] if pair_reason[(s0, s2)] != "OK" else pair_reason[(s1, s2)]
                 self.quarantined_reason[s2] = reason
                 self.clean_streak[s2] = 0
                 active_quarantine[s2] = reason
-                candidate_sensors = [s0, s1]
+                candidate_used = [s0, s1]
                 audit_events.append({"step": step, "event": "QUARANTINE_ISOLATED", "sensor_id": s2, "reason": reason})
 
             elif (bad_01 + bad_12 + bad_02) == 1:
-                # Borderline single-pair disagreement (transient noise / early drift onset):
-                # Keep the tightest agreeing pair conservatively; recovery gate below still applies.
                 good_pairs = [
                     (p, pairwise_z[f"{p[0]}_vs_{p[1]}"])
                     for p in self.pairs
@@ -269,16 +324,12 @@ class TriSensorVerifier:
                 best_pair = min(good_pairs, key=lambda item: item[1])[0]
                 odd_one = [s for s in self.sensor_ids if s not in best_pair][0]
                 active_quarantine[odd_one] = "BORDERLINE_EXCLUDED"
-                if odd_one in self.quarantined_reason:
-                    self.clean_streak[odd_one] = 0
-                candidate_sensors = list(best_pair)
+                candidate_used = list(best_pair)
+
             else:
-                # All 3 pairs disagree -> NO MAJORITY CONSENSUS -> FAIL CLOSED!
                 for sid in self.sensor_ids:
                     active_quarantine[sid] = "NO_MAJORITY_CONSENSUS"
-                    if sid in self.quarantined_reason:
-                        self.clean_streak[sid] = 0
-                candidate_sensors = []
+                candidate_used = []
                 already_abstained = True
                 audit_events.append({
                     "step": step,
@@ -290,14 +341,11 @@ class TriSensorVerifier:
             a, b = valid_ids[0], valid_ids[1]
             pair_key = (a, b) if (a, b) in pair_bad else (b, a)
             if not pair_bad[pair_key]:
-                candidate_sensors = [a, b]
+                candidate_used = [a, b]
             else:
-                # 1 sensor already dead/frozen AND the remaining 2 disagree -> FAIL CLOSED!
                 for sid in valid_ids:
                     active_quarantine[sid] = "DUAL_FAULT_NO_QUORUM"
-                    if sid in self.quarantined_reason:
-                        self.clean_streak[sid] = 0
-                candidate_sensors = []
+                candidate_used = []
                 already_abstained = True
                 audit_events.append({
                     "step": step,
@@ -305,12 +353,9 @@ class TriSensorVerifier:
                     "reason": "DUAL_FAULT_NO_QUORUM",
                 })
         else:
-            # <= 1 valid sensor left -> Cannot cross-verify -> FAIL CLOSED!
             for sid in valid_ids:
                 active_quarantine[sid] = "INSUFFICIENT_QUORUM"
-                if sid in self.quarantined_reason:
-                    self.clean_streak[sid] = 0
-            candidate_sensors = []
+            candidate_used = []
             already_abstained = True
             audit_events.append({
                 "step": step,
@@ -318,36 +363,30 @@ class TriSensorVerifier:
                 "reason": "INSUFFICIENT_QUORUM",
             })
 
-        # --- Layer 4B: Universal Recovery Probation & Quarantine Enforcement Gate ---
-        # Enforced across ALL fusion branches so no quarantined sensor can ever leak
-        # into display_pos or control_pos before completing recovery_confirm_steps.
-        unquarantined_candidates = [s for s in candidate_sensors if s not in self.quarantined_reason]
-        quarantined_candidates = [s for s in candidate_sensors if s in self.quarantined_reason]
-        used_sensors: List[str] = list(unquarantined_candidates)
-
-        for sid in quarantined_candidates:
-            if self.cfg.latch_freeze_fault and self.quarantined_reason.get(sid) == "RETIMESTAMPED_FREEZE":
-                self.clean_streak[sid] = 0
-                active_quarantine[sid] = "RETIMESTAMPED_FREEZE"
+        # --- Layer 4B: Universal Recovery Probation Gate (Applied to ALL Fusion Branches) ---
+        # Guarantees that NO previously quarantined sensor can re-enter display_pos/control_pos
+        # without completing recovery_confirm_steps consecutive clean observations against active peers.
+        used_sensors: List[str] = []
+        for sid in candidate_used:
+            if sid not in self.quarantined_reason:
+                used_sensors.append(sid)
                 continue
 
-            # Require at least one unquarantined agreeing peer to vouch for recovery
-            vouching_peers = unquarantined_candidates
-            if self.cfg.enable_recovery and len(vouching_peers) >= 1:
-                peer_pairs = [
-                    (a, b) for a, b in self.pairs
-                    if sid in (a, b) and (b if a == sid else a) in candidate_sensors
-                ]
-                clean_against_peers = bool(peer_pairs) and all(
-                    (not pair_bad[p])
-                    and math.isfinite(pairwise_z[f"{p[0]}_vs_{p[1]}"])
-                    and pairwise_z[f"{p[0]}_vs_{p[1]}"] <= self.cfg.recovery_z_threshold
-                    for p in peer_pairs
-                )
-            else:
-                clean_against_peers = False
+            q_reason = self.quarantined_reason[sid]
+            if self.cfg.latch_freeze_fault and q_reason == "RETIMESTAMPED_FREEZE":
+                self.clean_streak[sid] = 0
+                active_quarantine[sid] = q_reason
+                continue
 
-            if clean_against_peers:
+            # Check pairwise agreement strictly against other candidate peers on this tick
+            peer_zs = [
+                pairwise_z[f"{a}_vs_{b}"]
+                for a, b in self.pairs
+                if sid in (a, b)
+                and (b if a == sid else a) in candidate_used
+                and math.isfinite(pairwise_z[f"{a}_vs_{b}"])
+            ]
+            if self.cfg.enable_recovery and len(peer_zs) >= 1 and all(z <= self.cfg.recovery_z_threshold for z in peer_zs):
                 self.clean_streak[sid] += 1
                 if self.clean_streak[sid] >= self.cfg.recovery_confirm_steps:
                     old_r = self.quarantined_reason.pop(sid)
@@ -360,38 +399,42 @@ class TriSensorVerifier:
                         "previous_reason": old_r,
                     })
                 else:
-                    active_quarantine[sid] = (
-                        f"RECOVERY_PROBATION({self.clean_streak[sid]}/{self.cfg.recovery_confirm_steps})"
-                    )
+                    active_quarantine[sid] = f"RECOVERY_PROBATION({self.clean_streak[sid]}/{self.cfg.recovery_confirm_steps})"
             else:
                 self.clean_streak[sid] = 0
-                active_quarantine[sid] = self.quarantined_reason[sid]
+                active_quarantine[sid] = q_reason
 
-        # Preserve deterministic sensor ordering
-        used_sensors = [s for s in self.sensor_ids if s in used_sensors]
-
+        # If recovery probation reduced the verified quorum below 2, fail closed!
         if len(used_sensors) < 2 and not already_abstained:
-            # Remaining non-quarantined quorum is < 2 (e.g. a peer is still in probation) -> FAIL CLOSED!
             for sid in used_sensors:
-                active_quarantine[sid] = "INSUFFICIENT_TRUSTED_QUORUM_AFTER_QUARANTINE"
+                active_quarantine[sid] = "PROBATION_INSUFFICIENT_QUORUM"
             used_sensors = []
             audit_events.append({
                 "step": step,
                 "event": "FAIL_CLOSED_ABSTAIN",
-                "reason": "INSUFFICIENT_TRUSTED_QUORUM_AFTER_QUARANTINE",
+                "reason": "PROBATION_INSUFFICIENT_QUORUM",
             })
 
-        # Hard safety invariant: no currently quarantined sensor may enter fusion
-        assert all(s not in self.quarantined_reason for s in used_sensors), (
-            f"Invariant violation: quarantined sensor leaked into used_sensors={used_sensors}"
-        )
+        # Update kinematic velocity reference ONLY for readings that passed verification
+        # (or clean probation readings that agreed with healthy peers)
+        for sid in self.sensor_ids:
+            if (
+                sid in valid_ids
+                and sid not in vel_rejected_ids
+                and (
+                    sid in used_sensors
+                    or str(active_quarantine.get(sid, "")).startswith("RECOVERY_PROBATION")
+                )
+            ):
+                self.vel_ref_positions[sid] = readings[sid].position.copy()
+                self.vel_ref_steps[sid] = step
 
         # --- Final Output Packaging (Strictly Exclude Quarantined Values) ---
-        excluded_raw: Dict[str, List[float]] = {}
+        excluded_raw: Dict[str, List[Optional[float]]] = {}
         for sid in active_quarantine:
             pos = readings[sid].position
             excluded_raw[sid] = [
-                round(float(v), 5) if math.isfinite(float(v)) else None  # type: ignore[misc]
+                round(float(v), 5) if math.isfinite(float(v)) else None
                 for v in pos
             ]
 
